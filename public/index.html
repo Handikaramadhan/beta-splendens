@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c0f17">
+    <link rel="icon" href="data:,">
+    <title>Klasifikasi ikan cupang</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --body: #0c0f17;
+            --surface: #151926;
+            --well: #10141f;
+            --line: #30364a;
+            --ink: #f6f5fc;
+            --muted: #b5bdd0;
+            --lavender: #c4b5fd;
+            --mint: #99f7cf;
+            --mint-dark: #132b25;
+            --danger: #ffb4b8;
+            font: 16px/1.55 Inter, "Avenir Next", Cantarell, system-ui, sans-serif;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; color: var(--ink); background: var(--body); }
+        h1, h2, h3, h4, p, figure, dl, dd { margin: 0; }
+        button { color: inherit; font: inherit; cursor: pointer; }
+        button:disabled { cursor: default; }
+        a { color: inherit; text-underline-offset: .22em; }
+        :focus-visible { outline: 2px solid var(--lavender); outline-offset: 4px; }
+        section[tabindex="-1"]:focus-visible { outline: 0; }
+        section[tabindex="-1"]:focus-visible h2 { text-decoration: underline .045em var(--lavender); text-underline-offset: .16em; }
+        .wrap { width: min(72rem, 100% - clamp(2rem, 8vw, 8rem)); margin-inline: auto; }
+
+        .site-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: .15rem 1.4rem;
+            min-height: 4.7rem;
+            border-bottom: 1px solid var(--line);
+        }
+        .brand {
+            display: inline-flex;
+            gap: .65rem;
+            align-items: center;
+            min-height: 2.75rem;
+            font-weight: 740;
+            letter-spacing: -.035em;
+            text-decoration: none;
+        }
+        .brand-mark {
+            display: inline-grid;
+            place-items: center;
+            width: 1.8rem;
+            height: 1.8rem;
+            border-radius: .55rem;
+            background: var(--mint);
+        }
+        .brand-mark::after {
+            content: "";
+            width: .83rem;
+            height: .61rem;
+            border: 2px solid var(--mint-dark);
+            border-radius: 55% 26% 55% 26%;
+            transform: rotate(-28deg);
+        }
+        .site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(1rem, 3vw, 2.2rem); }
+        .site-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font-size: .94rem; text-decoration: none; }
+        .site-nav a:hover, .site-nav a:focus-visible { color: var(--ink); text-decoration: underline; }
+
+        .hero {
+            position: relative;
+            isolation: isolate;
+            overflow: clip;
+            padding: clamp(2.75rem, 5vw, 4.4rem) 0 clamp(2.75rem, 5vw, 4.4rem);
+            border-bottom: 1px solid var(--line);
+        }
+        .hero::before {
+            position: absolute;
+            z-index: -1;
+            inset: 16% 0 0;
+            content: "";
+            background:
+                radial-gradient(ellipse at 36% 75%, #4e378f80, transparent 57%),
+                radial-gradient(ellipse at 75% 82%, #1e716749, transparent 52%);
+            pointer-events: none;
+        }
+        .hero-copy { max-width: 63rem; margin: 0 auto clamp(2rem, 4.5vw, 3.4rem); text-align: center; }
+        h1 {
+            font-size: clamp(2.75rem, 7vw, 5.45rem);
+            line-height: .99;
+            letter-spacing: -.07em;
+            font-weight: 760;
+            text-wrap: balance;
+        }
+        h1 span { display: block; color: var(--lavender); }
+        .hero-copy p { max-width: 45ch; margin: 1.3rem auto 1.5rem; color: var(--muted); font-size: 1.05rem; }
+        .button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.8rem;
+            padding: .6rem 1.1rem;
+            border: 1px solid transparent;
+            border-radius: .75rem;
+            font-weight: 720;
+            text-decoration: none;
+            transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+        }
+        .button-primary { background: var(--mint); color: var(--mint-dark); }
+        .button-primary:hover:not(:disabled) { background: #c2fbe5; }
+        .button-primary:disabled { background: #292e3e; color: #bec4d4; }
+        .button-neutral { border-color: #545e79; background: var(--well); color: var(--ink); }
+        .button-neutral:hover:not(:disabled) { background: #222a3e; border-color: var(--lavender); }
+        .button-neutral:disabled { opacity: .65; }
+
+        .demo { max-width: 55.75rem; margin-inline: auto; border: 1px solid #4c496b; border-radius: 1.25rem; background: #161a2b; }
+        .demo-top, .demo-bottom {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: .6rem 1rem;
+            padding: .8rem clamp(.8rem, 2.5vw, 1.4rem);
+        }
+        .demo-top h2 { font-size: 1.06rem; letter-spacing: -.02em; }
+        .demo-top button { min-height: 2.75rem; font-size: .91rem; }
+        .demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; padding: 0 .8rem; }
+        .demo-frame { position: relative; overflow: clip; border-radius: .8rem; background: #101520; }
+        .demo-frame img { display: block; width: 100%; height: clamp(10rem, 22vw, 16rem); object-fit: contain; }
+        .demo-photo img { object-fit: cover; object-position: center 43%; }
+        .demo-mask { background: radial-gradient(ellipse at center, #233f3b, #101822 73%); }
+        .demo-mask img { padding: clamp(.5rem, 3vw, 2rem); }
+        .demo-frame figcaption {
+            position: absolute;
+            left: .55rem;
+            bottom: .55rem;
+            padding: .18rem .46rem;
+            border-radius: .38rem;
+            background: #0d111d;
+            color: var(--ink);
+            font-size: .8125rem;
+        }
+        .demo-bottom { color: var(--muted); font-size: .875rem; }
+        .example-label { color: var(--mint); font-weight: 720; margin-left: .25rem; }
+        .photo-credit a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); }
+
+        .classify { padding-block: clamp(2.8rem, 7vw, 5.7rem); background: #10131d; }
+        .section-heading { margin-bottom: 1.5rem; }
+        .section-heading h2, .method h2 {
+            font-size: clamp(2.25rem, 5vw, 3.7rem);
+            line-height: 1.05;
+            font-weight: 750;
+            letter-spacing: -.065em;
+        }
+        .section-heading p { max-width: 58ch; margin-top: .7rem; color: var(--muted); }
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);
+            align-items: stretch;
+            border: 1px solid var(--line);
+            border-radius: 1.25rem;
+            background: var(--surface);
+        }
+        .upload, .output { min-width: 0; padding: clamp(1rem, 3vw, 1.8rem); }
+        .output { border-left: 1px solid var(--line); }
+        .upload h3, .output h3 { margin-bottom: .9rem; font-size: 1.07rem; }
+        .dropzone {
+            border: 1px dashed #64708d;
+            border-radius: .9rem;
+            background: var(--well);
+            transition: background .2s ease, border-color .2s ease;
+        }
+        .dropzone[data-drag] { border-color: var(--mint); background: #212b37; }
+        .dropzone img { display: block; width: 100%; height: clamp(9rem, 17vw, 13rem); object-fit: contain; }
+        .picker {
+            display: grid;
+            place-content: center;
+            justify-items: center;
+            gap: .26rem;
+            width: 100%;
+            min-height: 10.5rem;
+            padding: .85rem;
+            border: 0;
+            border-radius: .9rem;
+            background: transparent;
+            color: var(--lavender);
+        }
+        .picker:hover:not(:disabled) { background: #1b2131; }
+        .picker strong { text-decoration: underline; text-underline-offset: .23em; }
+        .picker span { color: var(--muted); font-size: .875rem; }
+        .picker-icon {
+            position: relative;
+            width: 1.9rem;
+            height: .85rem;
+            margin: .95rem 0 .38rem;
+            border: 1.5px solid currentColor;
+            border-top: 0;
+            border-radius: 0 0 .22rem .22rem;
+        }
+        .picker-icon::before, .picker-icon::after { content: ""; position: absolute; left: 50%; }
+        .picker-icon::before { top: -.69rem; height: 1.14rem; border-left: 1.5px solid currentColor; }
+        .picker-icon::after { top: -.68rem; width: .52rem; height: .52rem; border-top: 1.5px solid; border-left: 1.5px solid; transform: translateX(-42%) rotate(45deg); }
+        .dropzone[data-selected] .picker { min-height: 2.75rem; border-top: 1px solid var(--line); border-radius: 0 0 .9rem .9rem; }
+        .dropzone[data-selected] .picker-icon { display: none; }
+        .photo-meta { margin: .65rem 0 1rem; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+        .run { width: 100%; }
+        .status:not(:empty) { margin-top: .8rem; }
+        .status[data-error] { color: var(--danger); }
+        .status[data-announcement] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+        .empty-result { display: flex; flex-direction: column; align-items: start; gap: .9rem; min-height: 10.5rem; justify-content: center; color: var(--muted); }
+        .empty-result p { max-width: 32ch; }
+        .label { margin-bottom: .9rem; color: var(--mint); font-weight: 740; font-size: clamp(2.15rem, 5vw, 3.4rem); line-height: 1; letter-spacing: -.05em; }
+        .result-downloads { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.1rem; }
+        .result-downloads a { font-size: .875rem; }
+        .switcher { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .85rem; }
+        .switcher button { min-height: 2.75rem; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--well); color: var(--muted); }
+        .switcher button[aria-pressed="true"] { border-color: #9a89dd; background: #2e2647; color: var(--ink); }
+        .result-image { display: block; width: 100%; height: clamp(11rem, 22vw, 20rem); border: 1px solid var(--line); border-radius: .75rem; object-fit: contain; background: var(--well); }
+        .result-caption { margin-top: .55rem; color: var(--muted); font-size: .875rem; }
+        .feature-panel { padding: .65rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--well); }
+        .feature-board { position: relative; width: 100%; max-width: 24rem; margin: 0 auto; }
+        .feature-board img { display: block; width: 100%; height: auto; max-height: 20rem; }
+        .region-grid { position: absolute; inset: 0; display: grid; grid: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); border: 1px solid #6d719b; }
+        .region-cell { display: grid; place-items: center; border: 1px solid #6d719b; }
+        .region-score {
+            padding: .09rem .28rem;
+            border-radius: .32rem;
+            background: #10141f;
+            color: var(--ink);
+            font-weight: 680;
+            font-size: .83rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .region-cell[data-positive] .region-score { color: var(--mint); }
+        .region-cell[data-negative] .region-score { color: var(--lavender); }
+        .result-explanation { display: grid; gap: .7rem; margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+        .result-explanation h4 { font-size: 1rem; }
+        .result-explanation p { color: var(--muted); font-size: .9375rem; }
+        .score-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+        .score-summary > div { padding: .52rem .6rem; border-radius: .6rem; background: var(--well); }
+        .score-summary dt { color: var(--muted); font-size: .8125rem; }
+        .score-summary dd { margin-top: .16rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+        .method { padding-block: clamp(2.6rem, 6vw, 5.25rem); }
+        .method dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; margin-block: 1.5rem 1.2rem; }
+        .method-step { padding-top: .9rem; border-top: 1px solid #5b507a; }
+        .method-step dt { margin-bottom: .4rem; font-weight: 720; color: var(--lavender); }
+        .method-step dd, .evaluation { max-width: 36ch; color: var(--muted); }
+        .evaluation { max-width: none; font-size: .9375rem; }
+        .site-footer { display: flex; flex-wrap: wrap; gap: .75rem 1.4rem; justify-content: space-between; align-items: center; padding-block: .65rem; border-top: 1px solid var(--line); color: var(--muted); }
+        .site-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+        #alat, #cara-kerja { scroll-margin-top: .75rem; }
+
+        @media (max-width: 42rem) {
+            .workspace, .method dl { grid-template-columns: 1fr; }
+            .output { border-left: 0; border-top: 1px solid var(--line); }
+            .method dl { gap: .9rem; }
+            .demo-grid { gap: .45rem; padding-inline: .55rem; }
+            .demo-frame img { height: clamp(7.3rem, 29vw, 12rem); }
+            .demo-bottom { gap: .1rem .8rem; padding-block: .55rem; }
+            .photo-credit a { min-height: 2.5rem; }
+        }
+        @media (max-width: 23rem) {
+            .site-header { padding-block: .25rem; }
+            .site-nav { justify-content: space-between; width: 100%; }
+            .hero-copy { text-align: left; }
+            .demo-top h2 { width: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="wrap site-header" id="atas">
+        <a class="brand" href="#atas"><span class="brand-mark" aria-hidden="true"></span>Klasifikasi Cupang</a>
+        <nav class="site-nav" aria-label="Navigasi utama">
+            <a href="#alat">Alat klasifikasi</a>
+            <a href="#cara-kerja">Cara kerja</a>
+        </nav>
+    </header>
+    <main>
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="wrap">
+                <div class="hero-copy">
+                    <h1 id="hero-title">Prediksi jenis kelamin <span>ikan cupang.</span></h1>
+                    <p>Unggah foto tampak samping untuk melihat prediksi jantan atau betina dan area ikan yang dianalisis.</p>
+                    <a class="button button-primary intro-cta" href="#alat">Coba klasifikasi</a>
+                </div>
+                <div class="demo" aria-labelledby="demo-title">
+                    <div class="demo-top">
+                        <h2 id="demo-title">Contoh analisis</h2>
+                        <button class="button button-neutral" id="try-example" type="button">Jalankan contoh</button>
+                    </div>
+                    <div class="demo-grid">
+                        <figure class="demo-frame demo-photo">
+                            <img class="sample-photo" src="/contoh.jpg" width="1059" height="915"
+                                alt="Foto cupang berwarna hijau kebiruan dari samping" fetchpriority="high">
+                            <figcaption>Foto asli</figcaption>
+                        </figure>
+                        <figure class="demo-frame demo-mask">
+                            <img src="/contoh-mask.png" width="301" height="243"
+                                alt="Siluet area ikan yang dipisahkan GrabCut dari latar">
+                            <figcaption>Mask GrabCut</figcaption>
+                        </figure>
+                    </div>
+                    <div class="demo-bottom">
+                        <p>Prediksi contoh <span class="example-label">Jantan</span></p>
+                        <p class="photo-credit">
+                            <a href="https://commons.wikimedia.org/wiki/File:CTPK_Multi_M_-_Betta-Online.jpg">Daniella Vereeken</a> ·
+                            <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="classify" id="alat" aria-labelledby="classify-title" tabindex="-1">
+            <div class="wrap">
+                <div class="section-heading">
+                    <h2 id="classify-title">Analisis fotomu</h2>
+                    <p>Pilih foto satu ekor cupang. Gunakan latar polos dan pastikan badan serta siripnya terlihat jelas.</p>
+                </div>
+                <div class="workspace">
+                    <form class="upload" id="upload" aria-labelledby="upload-title" data-max-upload-mb="4">
+                        <h3 id="upload-title">Foto cupang</h3>
+                        <div class="dropzone" id="dropzone">
+                            <img id="preview" alt="Pratinjau foto yang dipilih" hidden>
+                            <button class="picker" id="pick" type="button" aria-describedby="photo-meta">
+                                <span class="picker-icon" aria-hidden="true"></span>
+                                <strong id="pick-text">Pilih foto</strong>
+                                <span id="drop-hint">atau seret foto ke sini</span>
+                            </button>
+                            <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp" hidden>
+                        </div>
+                        <p class="photo-meta" id="photo-meta">JPG, PNG, atau WebP</p>
+                        <button class="button button-primary run" id="run" type="submit" disabled>Prediksi jenis kelamin</button>
+                        <p class="status" id="status" role="status"></p>
+                    </form>
+                    <div class="output">
+                        <section id="example" aria-labelledby="example-title">
+                            <h3 id="example-title">Hasil prediksi</h3>
+                            <div class="empty-result">
+                                <p>Pilih dan analisis foto untuk melihat prediksi dan mask segmentasi.</p>
+                                <button class="button button-neutral" id="use-example" type="button">Gunakan contoh</button>
+                            </div>
+                        </section>
+                        <section id="result" aria-labelledby="result-title" hidden>
+                            <h3 id="result-title" tabindex="-1">Hasil prediksi</h3>
+                            <p class="label" id="label"></p>
+                            <div class="result-downloads" aria-label="Unduh hasil" role="group">
+                                <a class="button button-neutral" id="download-prediction" download>Unduh prediksi (PNG)</a>
+                                <a class="button button-neutral" id="download-mask" download>Unduh mask (PNG)</a>
+                            </div>
+                            <div class="switcher" aria-label="Tampilan hasil" role="group">
+                                <button id="show-overlay" type="button" aria-pressed="true">Area ekstraksi fitur</button>
+                                <button id="show-mask" type="button" aria-pressed="false">Mask segmentasi</button>
+                            </div>
+                            <figure id="feature-view">
+                                <div class="feature-panel">
+                                    <div class="feature-board" id="feature-board">
+                                        <img id="feature-image" alt="Ikan hasil segmentasi dengan kisi sembilan area">
+                                        <div class="region-grid" id="region-grid" role="list" aria-label="Kontribusi fitur per area"></div>
+                                    </div>
+                                </div>
+                                <figcaption class="result-caption">Kisi 3 × 3 menunjukkan kontribusi fitur HOG dari arah tepi badan dan sirip.</figcaption>
+                            </figure>
+                            <figure id="mask-view" hidden>
+                                <img class="result-image" id="result-image" alt="Mask putih yang menandai area ikan">
+                                <figcaption class="result-caption">Area putih menunjukkan piksel yang dipisahkan dari latar oleh GrabCut.</figcaption>
+                            </figure>
+                            <div class="result-explanation">
+                                <h4>Penjelasan prediksi</h4>
+                                <dl class="score-summary">
+                                    <div><dt>Total area</dt><dd id="total-area"></dd></div>
+                                    <div><dt>Skor dasar</dt><dd id="model-bias"></dd></div>
+                                    <div><dt>Skor akhir</dt><dd id="decision-score"></dd></div>
+                                </dl>
+                                <p>Model SVM menjumlahkan kontribusi sembilan area dan skor dasar. Skor positif mendukung kelas jantan, sedangkan skor negatif mendukung kelas betina.</p>
+                                <p id="strongest-area" hidden></p>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="wrap method" id="cara-kerja" aria-labelledby="method-title" tabindex="-1">
+            <h2 id="method-title">Dari foto ke prediksi</h2>
+            <dl>
+                <div class="method-step">
+                    <dt>GrabCut</dt>
+                    <dd>Memisahkan area ikan dari latar untuk membuat mask segmentasi.</dd>
+                </div>
+                <div class="method-step">
+                    <dt>HOG</dt>
+                    <dd>Merangkum arah tepi badan dan sirip menjadi fitur numerik.</dd>
+                </div>
+                <div class="method-step">
+                    <dt>SVM</dt>
+                    <dd>Memprediksi kelas jantan atau betina dari fitur HOG.</dd>
+                </div>
+            </dl>
+            <p class="evaluation">Pada uji terpisah awal, model memprediksi 4 dari 6 foto dengan benar.</p>
+        </section>
+    </main>
+    <footer class="wrap site-footer">
+        <span>Klasifikasi Cupang</span>
+        <a href="#atas">Kembali ke atas</a>
+    </footer>
+    <script>
+        const upload = document.querySelector("#upload");
+        const input = document.querySelector("#file");
+        const dropzone = document.querySelector("#dropzone");
+        const pick = document.querySelector("#pick");
+        const pickText = document.querySelector("#pick-text");
+        const dropHint = document.querySelector("#drop-hint");
+        const photoMeta = document.querySelector("#photo-meta");
+        const preview = document.querySelector("#preview");
+        const run = document.querySelector("#run");
+        const status = document.querySelector("#status");
+        const example = document.querySelector("#example");
+        const useExample = document.querySelector("#use-example");
+        const tryExample = document.querySelector("#try-example");
+        const result = document.querySelector("#result");
+        const label = document.querySelector("#label");
+        const downloadPrediction = document.querySelector("#download-prediction");
+        const downloadMask = document.querySelector("#download-mask");
+        const totalArea = document.querySelector("#total-area");
+        const modelBias = document.querySelector("#model-bias");
+        const decisionScore = document.querySelector("#decision-score");
+        const strongestArea = document.querySelector("#strongest-area");
+        const resultImage = document.querySelector("#result-image");
+        const featureView = document.querySelector("#feature-view");
+        const maskView = document.querySelector("#mask-view");
+        const featureBoard = document.querySelector("#feature-board");
+        const featureImage = document.querySelector("#feature-image");
+        const regionGrid = document.querySelector("#region-grid");
+        const showOverlay = document.querySelector("#show-overlay");
+        const showMask = document.querySelector("#show-mask");
+        const formatScore = new Intl.NumberFormat("id-ID", {
+            minimumFractionDigits: 3, maximumFractionDigits: 3, signDisplay: "exceptZero",
+        });
+        const uploadLimit = Number(upload.dataset.maxUploadMb);
+        const maxBytes = uploadLimit * 1024 ** 2;
+        const photoRules = photoMeta.textContent + " · Maks. " + uploadLimit + " MB";
+        photoMeta.textContent = photoRules;
+        const runLabel = run.textContent;
+        let selected = null;
+        let previewUrl = "";
+        let busy = false;
+
+        function setStatus(message, error = false) {
+            status.textContent = message;
+            status.toggleAttribute("data-error", error);
+            status.removeAttribute("data-announcement");
+        }
+
+        function setBusy(value) {
+            busy = value;
+            pick.disabled = value;
+            useExample.disabled = value;
+            tryExample.disabled = value;
+            run.disabled = value || !selected;
+        }
+
+        function selectPhoto(file) {
+            selected = null;
+            result.hidden = true;
+            downloadPrediction.removeAttribute("href");
+            downloadMask.removeAttribute("href");
+            example.hidden = false;
+            preview.hidden = true;
+            preview.removeAttribute("src");
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = "";
+            photoMeta.textContent = photoRules;
+            dropzone.removeAttribute("data-selected");
+            dropHint.hidden = false;
+            pickText.textContent = "Pilih foto";
+            run.disabled = true;
+            setStatus("");
+
+            if (file.size === 0 || file.size > maxBytes) {
+                setStatus(file.size === 0 ? "File foto kosong. Pilih foto lain." : "Ukuran foto maksimal " + uploadLimit + " MB.", true);
+                return;
+            }
+            if (!/\.(jpe?g|png|webp)$/i.test(file.name)) {
+                setStatus("Gunakan foto JPG, PNG, atau WebP.", true);
+                return;
+            }
+            selected = file;
+            previewUrl = URL.createObjectURL(file);
+            preview.src = previewUrl;
+            preview.hidden = false;
+            dropzone.setAttribute("data-selected", "");
+            dropHint.hidden = true;
+            pickText.textContent = "Ganti foto";
+            photoMeta.textContent = file.name;
+            run.disabled = busy;
+        }
+
+        function showResultImage(mask) {
+            featureView.hidden = mask;
+            maskView.hidden = !mask;
+            showOverlay.setAttribute("aria-pressed", String(!mask));
+            showMask.setAttribute("aria-pressed", String(mask));
+        }
+
+        function renderScores(scores) {
+            const rows = ["Atas", "Tengah", "Bawah"];
+            const columns = ["kiri", "tengah", "kanan"];
+            let strongest = {name: "", score: 0};
+            const cells = scores.flatMap((row, y) => row.map((score, x) => {
+                const cell = document.createElement("div");
+                const value = document.createElement("span");
+                const area = y === 1 && x === 1 ? "tengah gambar" : rows[y].toLowerCase() + " " + columns[x];
+                if (Math.abs(score) > Math.abs(strongest.score)) strongest = {name: area, score};
+                cell.className = "region-cell";
+                cell.setAttribute("role", "listitem");
+                cell.toggleAttribute("data-positive", score >= .0005);
+                cell.toggleAttribute("data-negative", score <= -.0005);
+                value.className = "region-score";
+                value.textContent = formatScore.format(score);
+                cell.setAttribute("aria-label", area + ", " + value.textContent);
+                cell.append(value);
+                return cell;
+            }));
+            regionGrid.replaceChildren(...cells);
+            strongestArea.hidden = Math.abs(strongest.score) < .0005;
+            if (!strongestArea.hidden) {
+                const supportedClass = strongest.score > 0 ? "jantan" : "betina";
+                strongestArea.textContent = "Area " + strongest.name + " memberi kontribusi terbesar (" +
+                    formatScore.format(strongest.score) + ") dan mendukung kelas " + supportedClass + ".";
+            }
+        }
+
+        function prepareDownloads(data, file) {
+            const name = file.name.replace(/\.(jpe?g|png|webp)$/i, "")
+                .replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^[._-]+|[._-]+$/g, "").slice(0, 64) || "cupang";
+            downloadPrediction.href = data.overlay;
+            downloadPrediction.download = "prediksi-" + data.label + "-" + name + ".png";
+            downloadMask.href = data.mask;
+            downloadMask.download = "mask-" + name + ".png";
+        }
+
+        featureImage.addEventListener("load", () => {
+            const maxWidth = 320 * featureImage.naturalWidth / featureImage.naturalHeight;
+            featureBoard.style.maxWidth = Math.min(384, maxWidth) + "px";
+        });
+        pick.addEventListener("click", () => input.click());
+        input.addEventListener("change", () => {
+            if (input.files.length) selectPhoto(input.files[0]);
+            input.value = "";
+        });
+        preview.addEventListener("error", () => {
+            preview.hidden = true;
+        });
+        dropzone.addEventListener("dragover", (event) => {
+            event.preventDefault();
+            if (!busy) dropzone.setAttribute("data-drag", "");
+        });
+        dropzone.addEventListener("dragleave", (event) => {
+            if (!dropzone.contains(event.relatedTarget)) dropzone.removeAttribute("data-drag");
+        });
+        dropzone.addEventListener("drop", (event) => {
+            event.preventDefault();
+            dropzone.removeAttribute("data-drag");
+            if (!busy && event.dataTransfer.files.length) selectPhoto(event.dataTransfer.files[0]);
+        });
+        async function loadExample() {
+            setBusy(true);
+            try {
+                const response = await fetch("/contoh.jpg");
+                if (!response.ok) throw new Error();
+                selectPhoto(new File([await response.blob()], "contoh-cupang.jpg", {type: "image/jpeg"}));
+                return true;
+            } catch {
+                setStatus("Foto contoh gagal dimuat. Pilih foto dari perangkatmu.", true);
+                return false;
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        useExample.addEventListener("click", async () => {
+            (await loadExample() ? run : pick).focus();
+        });
+        tryExample.addEventListener("click", async () => {
+            document.querySelector("#alat").focus();
+            if (await loadExample()) upload.requestSubmit();
+        });
+
+        upload.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (busy || !selected) return;
+            setBusy(true);
+            run.textContent = "Memproses foto…";
+            setStatus("Memisahkan area ikan dan menjalankan model.");
+            try {
+                const response = await fetch("/prediksi", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/octet-stream"},
+                    body: selected,
+                });
+                if (response.status === 413) {
+                    setStatus("Ukuran foto maksimal " + uploadLimit + " MB.", true);
+                    return;
+                }
+                const data = await response.json();
+                if (!response.ok) {
+                    setStatus(data.error || "Foto gagal diproses.", true);
+                    return;
+                }
+                label.textContent = data.label === "jantan" ? "Jantan" : "Betina";
+                featureImage.src = data.segmented;
+                resultImage.src = data.mask;
+                renderScores(data.scores);
+                totalArea.textContent = formatScore.format(data.score_summary.area_total);
+                modelBias.textContent = formatScore.format(data.score_summary.bias);
+                decisionScore.textContent = formatScore.format(data.score_summary.decision);
+                prepareDownloads(data, selected);
+                showResultImage(false);
+                example.hidden = true;
+                result.hidden = false;
+                setStatus("Hasil prediksi " + label.textContent.toLowerCase() + ".");
+                status.setAttribute("data-announcement", "");
+                if (window.matchMedia("(max-width: 42rem)").matches) {
+                    document.querySelector("#result-title").focus();
+                }
+            } catch {
+                setStatus("Server gagal memproses foto. Coba lagi.", true);
+            } finally {
+                run.textContent = runLabel;
+                setBusy(false);
+            }
+        });
+        showOverlay.addEventListener("click", () => showResultImage(false));
+        showMask.addEventListener("click", () => showResultImage(true));
+    </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/prediksi",
+      "destination": "/api/prediksi"
+    }
+  ],
+  "functions": {
+    "api/prediksi.py": {
+      "includeFiles": "model.joblib",
+      "excludeFiles": "public/**"
+    }
+  }
+}
