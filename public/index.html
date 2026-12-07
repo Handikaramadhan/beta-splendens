@@ -208,12 +208,23 @@
         .dropzone[data-selected] .picker { min-height: 2.75rem; border-top: 1px solid var(--line); border-radius: 0 0 .9rem .9rem; }
         .dropzone[data-selected] .picker-icon { display: none; }
         .photo-meta { margin: .65rem 0 1rem; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+        .photo-list { display: grid; gap: .4rem; max-height: 18rem; overflow-y: auto; margin: 0 0 1rem; padding: 0; list-style: none; }
+        .photo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
+        .photo-select, .photo-remove { min-height: 2.75rem; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--well); font-size: .875rem; }
+        .photo-select { display: grid; gap: .12rem; text-align: left; }
+        .photo-select[aria-pressed="true"] { border-color: var(--lavender); background: #2e2647; }
+        .photo-row button:focus-visible { outline-offset: -3px; }
+        .photo-name, .result-filename { overflow-wrap: anywhere; }
+        .photo-state, .photo-remove, .result-filename { color: var(--muted); }
+        .photo-state[data-result] { color: var(--mint); }
+        .photo-state[data-error], #empty-message[data-error] { color: var(--danger); }
+        .photo-remove:disabled { opacity: .6; }
+        .result-filename { margin: -.4rem 0 .85rem; font-size: .875rem; }
         .run { width: 100%; }
         .status:not(:empty) { margin-top: .8rem; }
         .status[data-error] { color: var(--danger); }
-        .status[data-announcement] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
         .empty-result { display: flex; flex-direction: column; align-items: start; gap: .9rem; min-height: 10.5rem; justify-content: center; color: var(--muted); }
-        .empty-result p { max-width: 32ch; }
+        .empty-result p { max-width: 32ch; overflow-wrap: anywhere; }
         .label { margin-bottom: .9rem; color: var(--mint); font-weight: 740; font-size: clamp(2.15rem, 5vw, 3.4rem); line-height: 1; letter-spacing: -.05em; }
         .result-downloads { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.1rem; }
         .result-downloads a { font-size: .875rem; }
@@ -323,7 +334,7 @@
             <div class="wrap">
                 <div class="section-heading">
                     <h2 id="classify-title">Analisis fotomu</h2>
-                    <p>Pilih foto satu ekor cupang. Gunakan latar polos dan pastikan badan serta siripnya terlihat jelas.</p>
+                    <p>Pilih satu atau beberapa foto. Gunakan satu ekor cupang per foto dengan badan dan sirip terlihat jelas.</p>
                 </div>
                 <div class="workspace">
                     <form class="upload" id="upload" aria-labelledby="upload-title" data-max-upload-mb="4">
@@ -335,23 +346,25 @@
                                 <strong id="pick-text">Pilih foto</strong>
                                 <span id="drop-hint">atau seret foto ke sini</span>
                             </button>
-                            <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp" hidden>
+                            <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp" multiple hidden>
                         </div>
                         <p class="photo-meta" id="photo-meta">JPG, PNG, atau WebP</p>
+                        <ul class="photo-list" id="photo-list" aria-label="Daftar foto" hidden></ul>
                         <button class="button button-primary run" id="run" type="submit" disabled>Prediksi jenis kelamin</button>
                         <p class="status" id="status" role="status"></p>
                     </form>
                     <div class="output">
                         <section id="example" aria-labelledby="example-title">
-                            <h3 id="example-title">Hasil prediksi</h3>
+                            <h3 id="example-title" tabindex="-1">Hasil prediksi</h3>
                             <div class="empty-result">
-                                <p>Pilih dan analisis foto untuk melihat prediksi dan mask segmentasi.</p>
+                                <p id="empty-message">Pilih dan analisis foto untuk melihat prediksi dan mask segmentasi.</p>
                                 <button class="button button-neutral" id="use-example" type="button">Gunakan contoh</button>
                             </div>
                         </section>
                         <section id="result" aria-labelledby="result-title" hidden>
                             <h3 id="result-title" tabindex="-1">Hasil prediksi</h3>
                             <p class="label" id="label"></p>
+                            <p class="result-filename" id="result-filename"></p>
                             <div class="result-downloads" aria-label="Unduh hasil" role="group">
                                 <a class="button button-neutral" id="download-prediction" download>Unduh prediksi (PNG)</a>
                                 <a class="button button-neutral" id="download-mask" download>Unduh mask (PNG)</a>
@@ -419,14 +432,17 @@
         const pickText = document.querySelector("#pick-text");
         const dropHint = document.querySelector("#drop-hint");
         const photoMeta = document.querySelector("#photo-meta");
+        const photoList = document.querySelector("#photo-list");
         const preview = document.querySelector("#preview");
         const run = document.querySelector("#run");
         const status = document.querySelector("#status");
         const example = document.querySelector("#example");
+        const emptyMessage = document.querySelector("#empty-message");
         const useExample = document.querySelector("#use-example");
         const tryExample = document.querySelector("#try-example");
         const result = document.querySelector("#result");
         const label = document.querySelector("#label");
+        const resultFilename = document.querySelector("#result-filename");
         const downloadPrediction = document.querySelector("#download-prediction");
         const downloadMask = document.querySelector("#download-mask");
         const totalArea = document.querySelector("#total-area");
@@ -446,61 +462,127 @@
         });
         const uploadLimit = Number(upload.dataset.maxUploadMb);
         const maxBytes = uploadLimit * 1024 ** 2;
-        const photoRules = photoMeta.textContent + " · Maks. " + uploadLimit + " MB";
-        photoMeta.textContent = photoRules;
+        const sizeError = "Ukuran maksimal " + uploadLimit + " MB per foto.";
+        photoMeta.textContent += " · Maks. " + uploadLimit + " MB per foto";
         const runLabel = run.textContent;
-        let selected = null;
+        const emptyText = emptyMessage.textContent;
+        const photos = [];
+        let activePhoto = null;
         let previewUrl = "";
         let busy = false;
 
         function setStatus(message, error = false) {
             status.textContent = message;
             status.toggleAttribute("data-error", error);
-            status.removeAttribute("data-announcement");
         }
 
-        function setBusy(value) {
-            busy = value;
-            pick.disabled = value;
-            useExample.disabled = value;
-            tryExample.disabled = value;
-            run.disabled = value || !selected;
+        function eligiblePhotos() {
+            return photos.filter(photo => !photo.validationError);
         }
 
-        function selectPhoto(file) {
-            selected = null;
-            result.hidden = true;
-            downloadPrediction.removeAttribute("href");
-            downloadMask.removeAttribute("href");
-            example.hidden = false;
-            preview.hidden = true;
-            preview.removeAttribute("src");
+        function updateControls() {
+            const eligible = eligiblePhotos();
+            const pending = eligible.filter(photo => !photo.data).length;
+            pick.disabled = busy;
+            useExample.disabled = busy;
+            tryExample.disabled = busy;
+            run.disabled = busy || eligible.length === 0;
+            for (const photo of photos) photo.remove.disabled = busy;
+            if (busy) run.textContent = "Memproses foto…";
+            else if (pending > 1) run.textContent = "Prediksi " + pending + " foto";
+            else if (!pending && eligible.length) run.textContent = "Prediksi ulang";
+            else run.textContent = runLabel;
+        }
+
+        function classLabel(data) {
+            return data.label === "jantan" ? "Jantan" : "Betina";
+        }
+
+        function updatePhotoState(photo) {
+            const error = photo.validationError || photo.error;
+            let text = "Menunggu";
+            if (photo.processing) text = "Memproses…";
+            else if (error) text = "Gagal";
+            else if (photo.data) text = classLabel(photo.data);
+            photo.state.textContent = text;
+            photo.state.toggleAttribute("data-error", Boolean(error));
+            photo.state.toggleAttribute("data-result", Boolean(photo.data));
+        }
+
+        function selectPhoto(photo) {
+            activePhoto?.select.setAttribute("aria-pressed", "false");
+            activePhoto = photo;
+            activePhoto?.select.setAttribute("aria-pressed", "true");
             URL.revokeObjectURL(previewUrl);
-            previewUrl = "";
-            photoMeta.textContent = photoRules;
-            dropzone.removeAttribute("data-selected");
-            dropHint.hidden = false;
-            pickText.textContent = "Pilih foto";
-            run.disabled = true;
-            setStatus("");
+            preview.removeAttribute("src");
+            previewUrl = photo && !photo.validationError ? URL.createObjectURL(photo.file) : "";
+            if (previewUrl) preview.src = previewUrl;
+            preview.hidden = !previewUrl;
+            dropzone.toggleAttribute("data-selected", Boolean(previewUrl));
+            dropHint.hidden = Boolean(previewUrl);
+            pickText.textContent = photos.length ? "Tambah foto" : "Pilih foto";
+            renderResult();
+        }
 
-            if (file.size === 0 || file.size > maxBytes) {
-                setStatus(file.size === 0 ? "File foto kosong. Pilih foto lain." : "Ukuran foto maksimal " + uploadLimit + " MB.", true);
-                return;
-            }
-            if (!/\.(jpe?g|png|webp)$/i.test(file.name)) {
-                setStatus("Gunakan foto JPG, PNG, atau WebP.", true);
-                return;
-            }
-            selected = file;
-            previewUrl = URL.createObjectURL(file);
-            preview.src = previewUrl;
-            preview.hidden = false;
-            dropzone.setAttribute("data-selected", "");
-            dropHint.hidden = true;
-            pickText.textContent = "Ganti foto";
-            photoMeta.textContent = file.name;
-            run.disabled = busy;
+        function validatePhoto(file) {
+            if (!file.size) return "File foto kosong. Pilih foto lain.";
+            if (file.size > maxBytes) return sizeError;
+            if (!/\.(jpe?g|png|webp)$/i.test(file.name)) return "Gunakan foto JPG, PNG, atau WebP.";
+            return "";
+        }
+
+        function addPhotos(files) {
+            const added = Array.from(files, file => {
+                const row = document.createElement("li");
+                const select = document.createElement("button");
+                const remove = document.createElement("button");
+                const name = document.createElement("span");
+                const state = document.createElement("span");
+                const photo = {file, row, select, remove, state, validationError: validatePhoto(file)};
+                row.className = "photo-row";
+                select.type = remove.type = "button";
+                select.className = "photo-select";
+                select.setAttribute("aria-pressed", "false");
+                remove.className = "photo-remove";
+                remove.textContent = "Hapus";
+                remove.setAttribute("aria-label", "Hapus " + file.name);
+                name.className = "photo-name";
+                name.textContent = file.name;
+                state.className = "photo-state";
+                select.append(name, state);
+                row.append(select, remove);
+                select.addEventListener("click", () => {
+                    selectPhoto(photo);
+                    if (window.matchMedia("(max-width: 42rem)").matches) {
+                        const title = photo.data ? "#result-title" : "#example-title";
+                        document.querySelector(title).focus();
+                    }
+                });
+                remove.addEventListener("click", () => removePhoto(photo));
+                updatePhotoState(photo);
+                return photo;
+            });
+            if (!added.length) return added;
+            photos.push(...added);
+            photoList.append(...added.map(photo => photo.row));
+            photoList.hidden = false;
+            selectPhoto(added.find(photo => !photo.validationError) || added[0]);
+            setStatus("");
+            updateControls();
+            return added;
+        }
+
+        function removePhoto(photo) {
+            if (busy) return;
+            const index = photos.indexOf(photo);
+            photos.splice(index, 1);
+            photo.row.remove();
+            const neighbor = photos[index] || photos[index - 1] || null;
+            if (activePhoto === photo) selectPhoto(neighbor);
+            photoList.hidden = photos.length === 0;
+            (neighbor?.select || pick).focus();
+            setStatus("");
+            updateControls();
         }
 
         function showResultImage(mask) {
@@ -547,13 +629,43 @@
             downloadMask.download = "mask-" + name + ".png";
         }
 
+        function renderResult() {
+            const data = activePhoto?.data;
+            const error = activePhoto?.validationError || activePhoto?.error;
+            result.hidden = !data;
+            example.hidden = Boolean(data);
+            useExample.hidden = photos.length > 0;
+            emptyMessage.toggleAttribute("data-error", Boolean(error));
+            if (!data) {
+                if (error) emptyMessage.textContent = activePhoto.file.name + ". " + error;
+                else if (activePhoto?.processing) emptyMessage.textContent = "Memproses " + activePhoto.file.name + "…";
+                else if (activePhoto) emptyMessage.textContent = "Menunggu prediksi untuk " + activePhoto.file.name + ".";
+                else emptyMessage.textContent = emptyText;
+                downloadPrediction.removeAttribute("href");
+                downloadMask.removeAttribute("href");
+                featureImage.removeAttribute("src");
+                resultImage.removeAttribute("src");
+                return;
+            }
+            label.textContent = classLabel(data);
+            resultFilename.textContent = activePhoto.file.name;
+            featureImage.src = data.segmented;
+            resultImage.src = data.mask;
+            renderScores(data.scores);
+            totalArea.textContent = formatScore.format(data.score_summary.area_total);
+            modelBias.textContent = formatScore.format(data.score_summary.bias);
+            decisionScore.textContent = formatScore.format(data.score_summary.decision);
+            prepareDownloads(data, activePhoto.file);
+            showResultImage(false);
+        }
+
         featureImage.addEventListener("load", () => {
             const maxWidth = 320 * featureImage.naturalWidth / featureImage.naturalHeight;
             featureBoard.style.maxWidth = Math.min(384, maxWidth) + "px";
         });
         pick.addEventListener("click", () => input.click());
         input.addEventListener("change", () => {
-            if (input.files.length) selectPhoto(input.files[0]);
+            if (!busy) addPhotos(input.files);
             input.value = "";
         });
         preview.addEventListener("error", () => {
@@ -569,20 +681,23 @@
         dropzone.addEventListener("drop", (event) => {
             event.preventDefault();
             dropzone.removeAttribute("data-drag");
-            if (!busy && event.dataTransfer.files.length) selectPhoto(event.dataTransfer.files[0]);
+            if (!busy) addPhotos(event.dataTransfer.files);
         });
+
         async function loadExample() {
-            setBusy(true);
+            busy = true;
+            updateControls();
             try {
                 const response = await fetch("/contoh.jpg");
                 if (!response.ok) throw new Error();
-                selectPhoto(new File([await response.blob()], "contoh-cupang.jpg", {type: "image/jpeg"}));
-                return true;
+                const file = new File([await response.blob()], "contoh-cupang.jpg", {type: "image/jpeg"});
+                return addPhotos([file])[0];
             } catch {
                 setStatus("Foto contoh gagal dimuat. Pilih foto dari perangkatmu.", true);
-                return false;
+                return null;
             } finally {
-                setBusy(false);
+                busy = false;
+                updateControls();
             }
         }
 
@@ -591,52 +706,66 @@
         });
         tryExample.addEventListener("click", async () => {
             document.querySelector("#alat").focus();
-            if (await loadExample()) upload.requestSubmit();
+            const photo = await loadExample();
+            if (photo && !photo.validationError) await runPredictions([photo]);
         });
 
-        upload.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            if (busy || !selected) return;
-            setBusy(true);
-            run.textContent = "Memproses foto…";
-            setStatus("Memisahkan area ikan dan menjalankan model.");
+        async function predictPhoto(file) {
             try {
                 const response = await fetch("/prediksi", {
                     method: "POST",
                     headers: {"Content-Type": "application/octet-stream"},
-                    body: selected,
+                    body: file,
                 });
-                if (response.status === 413) {
-                    setStatus("Ukuran foto maksimal " + uploadLimit + " MB.", true);
-                    return;
+                if (response.status === 413) return {error: sizeError};
+                const data = await response.json().catch(() => null);
+                if (!response.ok || !data?.score_summary) {
+                    return {error: data?.error || "Server gagal memproses foto. Coba lagi."};
                 }
-                const data = await response.json();
-                if (!response.ok) {
-                    setStatus(data.error || "Foto gagal diproses.", true);
-                    return;
+                return {data};
+            } catch {
+                return {error: "Koneksi gagal. Coba lagi."};
+            }
+        }
+
+        async function runPredictions(queue) {
+            if (busy || !queue.length) return;
+            busy = true;
+            updateControls();
+            try {
+                for (const [index, photo] of queue.entries()) {
+                    photo.processing = true;
+                    photo.data = null;
+                    photo.error = "";
+                    updatePhotoState(photo);
+                    if (activePhoto === photo) renderResult();
+                    setStatus("Memproses foto " + (index + 1) + " dari " + queue.length + "…");
+                    const {data, error} = await predictPhoto(photo.file);
+                    Object.assign(photo, {processing: false, data, error});
+                    updatePhotoState(photo);
+                    if (activePhoto === photo) renderResult();
                 }
-                label.textContent = data.label === "jantan" ? "Jantan" : "Betina";
-                featureImage.src = data.segmented;
-                resultImage.src = data.mask;
-                renderScores(data.scores);
-                totalArea.textContent = formatScore.format(data.score_summary.area_total);
-                modelBias.textContent = formatScore.format(data.score_summary.bias);
-                decisionScore.textContent = formatScore.format(data.score_summary.decision);
-                prepareDownloads(data, selected);
-                showResultImage(false);
-                example.hidden = true;
-                result.hidden = false;
-                setStatus("Hasil prediksi " + label.textContent.toLowerCase() + ".");
-                status.setAttribute("data-announcement", "");
-                if (window.matchMedia("(max-width: 42rem)").matches) {
+                const succeeded = photos.filter(photo => photo.data).length;
+                const failed = photos.filter(photo => photo.error || photo.validationError).length;
+                const waiting = photos.length - succeeded - failed;
+                const summary = [succeeded + " berhasil"];
+                if (failed) summary.push(failed + " gagal");
+                if (waiting) summary.push(waiting + " menunggu");
+                setStatus(summary.join(", ") + ".", !succeeded && Boolean(failed));
+                if (photos.length === 1 && activePhoto?.data && window.matchMedia("(max-width: 42rem)").matches) {
                     document.querySelector("#result-title").focus();
                 }
-            } catch {
-                setStatus("Server gagal memproses foto. Coba lagi.", true);
             } finally {
-                run.textContent = runLabel;
-                setBusy(false);
+                busy = false;
+                updateControls();
             }
+        }
+
+        upload.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const eligible = eligiblePhotos();
+            const pending = eligible.filter(photo => !photo.data);
+            await runPredictions(pending.length ? pending : eligible);
         });
         showOverlay.addEventListener("click", () => showResultImage(false));
         showMask.addEventListener("click", () => showResultImage(true));
